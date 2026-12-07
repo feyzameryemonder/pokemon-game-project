@@ -219,8 +219,7 @@ void initialize(Player *player1, Player *player2, Move **moves, int *moveCount,
     //oyuncu isimlerini belirle
     strcpy(player1->name, "Player 1");
     strcpy(player2->name, "Player 2");
-
-    // Başlangıç indexi (Genelde 0 başlar ama yönergeye göre ayarlanabilir)
+    
     player1->currentIndex = 0;
     player2->currentIndex = 0;
 
