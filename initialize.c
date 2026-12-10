@@ -1,10 +1,11 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#include <time.h>
 #include "structs.h"
 
-
 void initializeTypes(Type types[]){
+
     FILE *file = fopen("types.txt", "r");
     if (file == NULL){
         printf("Error: types.txt could not be opened!\n");
@@ -13,28 +14,29 @@ void initializeTypes(Type types[]){
 
     for (int i = 0; i < 18; i++){
         if (fscanf(file, "%s", types[i].name) != 1) {
-            break;
+            printf("Error: Could not read type name!\n");
+            fclose(file);
+            exit(1);
         }
 
-        for (int j = 0; j < 18; j++){
+        for (int j = 0; j < 18; j++){  //o türün karşısındaki 18 savunma türü ve çarpanını okur
             if (fscanf(file, "%s %lf", types[i].effects[j].defName, &types[i].effects[j].multiplier) != 2) {
-                break;
+                printf("Error: Could not read type effect!\n");
+                fclose(file);
+                exit(1);
+            
             }
             strcpy(types[i].effects[j].atkName, types[i].name);
         }
-
-        // effects dizisinin 18. elemanı için güvenli sınır kontrolü (structs.h içinde effects[19] tanımlı olmalı)
+        
         strcpy(types[i].effects[18].atkName, types[i].name);
-        strcpy(types[i].effects[18].defName, "None");
+        strcpy(types[i].effects[18].defName, "None");  
         types[i].effects[18].multiplier = 1.0;
     }
-
     fclose(file);
 }
 
-
-void initializeMoves(Move **moves, int *moveCount, Type types[])
-{
+void initializeMoves(Move **moves, int *moveCount, Type types[]){
 
     FILE *file = fopen("moves.txt", "r");
     if (file == NULL){
@@ -43,8 +45,8 @@ void initializeMoves(Move **moves, int *moveCount, Type types[])
     }
     
     *moveCount = 0;  //satır sayısını buluyoruz(moveCount)
-    char ch;
-    char lastCh = 0;
+    int ch;
+    int lastCh = 0;
     while ((ch = fgetc(file)) != EOF) {
         lastCh = ch;
         if (ch == '\n') {
@@ -59,6 +61,7 @@ void initializeMoves(Move **moves, int *moveCount, Type types[])
     *moves = (Move *)malloc((*moveCount) * sizeof(Move));  //dinamik bellek ayırma
     if (*moves == NULL){
         printf("Error: Memory allocation failed for moves!\n");
+        fclose(file);
         exit(1);
     }
      
@@ -66,21 +69,32 @@ void initializeMoves(Move **moves, int *moveCount, Type types[])
 
     char typeName[20];
     char categoryStr[20];
+    double powerValue;
 
-    for (int i = 0; i < *moveCount; i++){
-        //verilen sıralama name type category power
+    int i=0;
+    for (i = 0; i < *moveCount; i++){
         
-        if (fscanf(file, "%s %s %s %d", (*moves)[i].name, typeName, categoryStr, &(*moves)[i].power) != 4){
-            break; 
-        }
+        if (fscanf(file, "%s %s %s %lf",
+           (*moves)[i].name, typeName, categoryStr, &powerValue) != 4) {  //verilen sıralama name type category power
+           printf("Error: Could not read move!\n");
+           fclose(file);
+           exit(1);
+       }
+
+        (*moves)[i].power = powerValue;
 
         if (strcmp(categoryStr, "Physical") == 0){  //kategoriye göre range
             (*moves)[i].category = Physical;
             (*moves)[i].range = 2;
         }
-        else{
+        else if (strcmp(categoryStr, "Special") == 0) {
             (*moves)[i].category = Special;
             (*moves)[i].range = 4;
+        }
+        else {
+            printf("Error: Invalid move category '%s'!\n", categoryStr);
+            fclose(file);
+            exit(1);
         }
         
         int typeFound = 0;
@@ -91,13 +105,18 @@ void initializeMoves(Move **moves, int *moveCount, Type types[])
                 break;
             }
         }
+        
+        if (!typeFound) {
+            printf("Error: Move type '%s' not found!\n", typeName);
+            exit(1);
+        }
     }
-
     fclose(file);
-} 
+    }
 
 
 void initializePokemons(Pokemon **pokemons, int *pokemonCount, Move moves[], int moveCount, Type types[]){
+    
     FILE *file = fopen("pokemon.txt", "r");
     if (file == NULL){
         printf("Error: pokemon.txt could not be opened!\n");
@@ -105,8 +124,8 @@ void initializePokemons(Pokemon **pokemons, int *pokemonCount, Move moves[], int
     }
 
     *pokemonCount = 0;  //satır sayısını buluyoruz(pokemonCount), move ile aynı mantık
-    char ch;
-    char lastCh = 0;
+    int ch;
+    int lastCh = 0;
     while ((ch = fgetc(file)) != EOF){
         lastCh = ch;
         if (ch == '\n'){
@@ -128,11 +147,13 @@ void initializePokemons(Pokemon **pokemons, int *pokemonCount, Move moves[], int
 
     char name[50], type1Str[20], type2Str[20];
     int maxHP, attack, defense, spAtk, spDef, speed;
-
+    
     for (int i = 0; i < *pokemonCount; i++){  
         if (fscanf(file, "%s %s %s %d %d %d %d %d %d",
                name, type1Str, type2Str, &maxHP, &attack, &defense, &spAtk, &spDef, &speed) != 9) {
-            break;
+            printf("Error: Could not read Pokemon!\n");
+            fclose(file);
+            exit(1);
         }
 
         strcpy((*pokemons)[i].name, name);
@@ -178,12 +199,12 @@ void initializePokemons(Pokemon **pokemons, int *pokemonCount, Move moves[], int
             }
         }
         
-        if (moveCount < 4) {  //sonsuz döngüyü engellemek için kontrol
+        if (moveCount < 4) {  //birazdan oluşabilecek sonsuz döngüyü engellemek için kontrol
             printf("Error: moveCount is less than 4! Cannot assign 4 unique moves.\n");
             exit(1);
         }
 
-        int selectedMoves[4] = {-1, -1, -1, -1};  
+        int selectedMoves[4] = {-1, -1, -1, -1};  //benzersiz 4 hamle bulma
         for (int m = 0; m < 4; m++){
             int randomMoveIndex;
             int isDuplicate;
@@ -202,35 +223,40 @@ void initializePokemons(Pokemon **pokemons, int *pokemonCount, Move moves[], int
 
             selectedMoves[m] = randomMoveIndex;
             (*pokemons)[i].moves[m] = moves[randomMoveIndex];
+            
         }
     }
-
+    
     fclose(file);
 }
 
 
 void initialize(Player *player1, Player *player2, Move **moves, int *moveCount,
      Pokemon **pokemons, int *pokemonCount, Type types[]) {
-    
+
+    srand(time(NULL));
     initializeTypes(types);
     initializeMoves(moves, moveCount, types);
     initializePokemons(pokemons, pokemonCount, *moves, *moveCount, types);
 
-    //oyuncu isimlerini belirle
+    if (*pokemonCount < 6) {
+    printf("Error: Not enough Pokemons!\n");
+    exit(1);
+    }
+    
     strcpy(player1->name, "Player 1");
     strcpy(player2->name, "Player 2");
     
-    player1->currentIndex = 0;
-    player2->currentIndex = 0;
-
-    //konumları yerleştir (Player 1: (0,4), Player 2: (9,4))
+    player1->currentIndex = 1;
+    player2->currentIndex = 1;
+    
     player1->position.x = 0;
     player1->position.y = 4;
 
     player2->position.x = 9;
     player2->position.y = 4;
 
-    //player1 için rastgele ve benzersiz 6 pokemon seçimi
+    //player 1 için rastgele ve benzersiz 6 pokemon seçimi
     int selectedIndicesP1[6] = {-1, -1, -1, -1, -1, -1};
     for (int i = 0; i < 6; i++) {
         int randIdx;
@@ -249,7 +275,7 @@ void initialize(Player *player1, Player *player2, Move **moves, int *moveCount,
         player1->pokemons[i] = (*pokemons)[randIdx];
     }
 
-    //player2 için
+    //player 2 için
     int selectedIndicesP2[6] = {-1, -1, -1, -1, -1, -1};
     for (int i = 0; i < 6; i++) {
         int randIdx;

@@ -22,10 +22,10 @@ typedef struct Type {
 
 typedef struct Move {
 
-    char name[24]; 
+    char name[50]; 
     Type type;
     MoveCategory category;
-    int power;
+    double power;
     int range;
 
 } Move;
@@ -39,7 +39,7 @@ typedef struct Position {
 
 typedef struct Pokemon {
 
-    char name[11];
+    char name[50];
     Type types[2];
     int maxHP, currentHP;
     int attack, defense;
